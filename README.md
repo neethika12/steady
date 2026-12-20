@@ -35,6 +35,7 @@ person can never see or change another's tasks, habits, journal or money. Run it
 ## Contents
 
 1. [Technology and versions](#technology-and-versions)
+1. [Mac widget](#mac-widget)
 1. [Accounts and privacy](#accounts-and-privacy)
 1. [Hosting (Railway + Vercel)](#hosting-railway--vercel)
 2. [Prerequisites](#prerequisites)
@@ -83,6 +84,23 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 ```
 
 ---
+
+## Mac widget
+
+`macos-widget/` is a small native Mac app (SwiftUI + WidgetKit) that carries a **Steady · Today** widget in small,
+medium and large sizes: today's tasks (with a progress ring), habits, money spent today and this month, the next bill,
+and the Inbox count. It reads only `GET /api/widget/summary` with a read-only **widget key** (Settings → Mac widget)
+and refreshes about every 15 minutes; clicking it opens Steady.
+
+```bash
+brew install xcodegen                                   # once
+cd macos-widget && xcodegen generate
+xcodebuild -project SteadyWidget.xcodeproj -scheme SteadyWidget -configuration Release -derivedDataPath build build
+ditto build/Build/Products/Release/SteadyWidget.app /Applications/SteadyWidget.app && open /Applications/SteadyWidget.app
+```
+
+Then right-click the desktop → **Edit Widgets** → **Steady**, and paste a widget key in the widget's **Edit "Steady"**
+panel. It's signed to run on your own Mac (no paid Apple developer account needed). Needs macOS 14 or later.
 
 ## Accounts and privacy
 

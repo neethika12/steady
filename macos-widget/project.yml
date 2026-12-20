@@ -1,0 +1,58 @@
+# Steady's Mac widget. Generate the Xcode project with:  xcodegen generate
+# Build:  xcodebuild -project SteadyWidget.xcodeproj -scheme SteadyWidget -configuration Release build
+name: SteadyWidget
+options:
+  bundleIdPrefix: io.github.neethika12
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Signed to run on this Mac; no paid Apple developer account needed.
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+targets:
+  SteadyWidget:
+    type: application
+    platform: macOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Steady Widget
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: MIT License
+    entitlements:
+      path: App/SteadyWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.neethika12.steady.widget
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: SteadyWidgetExtension
+        embed: true
+  SteadyWidgetExtension:
+    type: app-extension
+    platform: macOS
+    sources: [Widget]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Steady
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/SteadyWidgetExtension.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true   # to fetch the summary from Steady
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.neethika12.steady.widget.extension

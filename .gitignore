@@ -34,3 +34,9 @@ frontend/blob-report/
 .idea/
 .vscode/
 frontend/e2e/.auth/
+
+# Mac widget build output
+macos-widget/build/
+xcuserdata/
+*.xcuserstate
+DerivedData/
