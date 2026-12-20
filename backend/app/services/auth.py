@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_config
 from app.errors import AppError, conflict, invalid
-from app.models import AuthAttempt, AuthSession, FinanceCategory, User
+from app.models import ApiToken, AuthAttempt, AuthSession, FinanceCategory, User
 
 SESSION_COOKIE = "steady_session"
 OWNER_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")  # placeholder owner from migration 0010
@@ -176,6 +176,33 @@ def end_other_sessions(db: Session, user_id: uuid.UUID, keep_token: str | None) 
     for s in db.scalars(select(AuthSession).where(AuthSession.user_id == user_id)):
         if s.token_hash != keep:
             db.delete(s)
+
+
+# ---------------------------------------------------------------- widget keys
+
+WIDGET_KEY_PREFIX = "stdy_"
+
+
+def create_api_token(db: Session, user_id: uuid.UUID, name: str) -> tuple[ApiToken, str]:
+    """A new read-only widget key. The key itself is returned once and never stored."""
+    raw = WIDGET_KEY_PREFIX + secrets.token_urlsafe(32)
+    t = ApiToken(user_id=user_id, name=name.strip() or "Widget", prefix=raw[:12], token_hash=_token_hash(raw),
+                 scope="widget:read")
+    db.add(t)
+    db.flush()
+    return t, raw
+
+
+def user_for_api_token(db: Session, raw: str, now: datetime) -> uuid.UUID | None:
+    if not raw.startswith(WIDGET_KEY_PREFIX):
+        return None
+    t = db.scalars(select(ApiToken).where(ApiToken.token_hash == _token_hash(raw))).first()
+    if t is None:
+        return None
+    if t.last_used_at is None or now - t.last_used_at > timedelta(hours=1):  # don't write on every refresh
+        t.last_used_at = now
+        db.commit()
+    return t.user_id
 
 
 # ---------------------------------------------------------------- accounts

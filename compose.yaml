@@ -5,6 +5,8 @@ name: steady
 services:
   db:
     image: postgres:17-alpine
+    # Come back by themselves whenever Docker starts (for example after the Mac restarts).
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-steady}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-steady_local_only}
@@ -52,10 +54,13 @@ services:
       interval: 5s
       timeout: 4s
       retries: 20
+      start_period: 60s   # migrations run first after a restart; don't give up on it meanwhile
+    restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
     depends_on:

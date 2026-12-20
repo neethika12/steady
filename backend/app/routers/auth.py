@@ -1,17 +1,18 @@
 """Sign up, log in, log out, change password, delete account."""
 
+import uuid
+
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_config
 from app.db import get_db
 from app.errors import AppError
-from app.models import AppSettings, User
-from app.timeutil import is_valid_timezone
+from app.models import ApiToken, AppSettings, User
 from app.services import auth
-from app.timeutil import utc_now
+from app.timeutil import is_valid_timezone, utc_now
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -183,3 +184,40 @@ def regenerate_recovery_code(data: PasswordConfirm, request: Request, db: Sessio
     code = auth.new_recovery_code(user)
     db.commit()
     return {"recovery_code": code}
+
+
+
+class WidgetKeyIn(BaseModel):
+    name: str = Field(default="Mac widget", min_length=1, max_length=60)
+
+
+def _key_out(t: ApiToken) -> dict:
+    return {"id": t.id, "name": t.name, "prefix": t.prefix, "created_at": t.created_at, "last_used_at": t.last_used_at}
+
+
+@router.get("/widget-keys")
+def widget_keys(request: Request, db: Session = Depends(get_db)) -> list[dict]:
+    user = _require_user(request, db)
+    rows = db.scalars(select(ApiToken).where(ApiToken.user_id == user.id).order_by(ApiToken.created_at.desc()))
+    return [_key_out(t) for t in rows]
+
+
+@router.post("/widget-keys", status_code=201)
+def create_widget_key(data: WidgetKeyIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """A read-only key for a widget. Shown once; only its hash is kept."""
+    user = _require_user(request, db)
+    if db.scalar(select(func.count()).select_from(ApiToken).where(ApiToken.user_id == user.id)) >= 10:
+        raise AppError(409, "too_many_keys", "You already have 10 widget keys. Revoke one you no longer use first.")
+    t, raw = auth.create_api_token(db, user.id, data.name)
+    db.commit()
+    return {**_key_out(t), "key": raw}
+
+
+@router.delete("/widget-keys/{key_id}", status_code=204)
+def revoke_widget_key(key_id: uuid.UUID, request: Request, db: Session = Depends(get_db)) -> Response:
+    user = _require_user(request, db)
+    t = db.scalars(select(ApiToken).where(ApiToken.id == key_id, ApiToken.user_id == user.id)).first()
+    if t is not None:  # revoking twice (or someone else's id) is a no-op
+        db.delete(t)
+        db.commit()
+    return Response(status_code=204)

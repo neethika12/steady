@@ -107,6 +107,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
   of the code is stored; wrong codes and unknown emails get the same answer, and guesses are rate-limited.
   Accounts made before codes existed see a reminder to set one up (also in the account menu). Password boxes
   have a show/hide (eye) button, and new passwords are typed twice.
+- **Widget keys** (Settings → Mac widget): read-only keys for the Mac widget. A key opens only
+  `GET /api/widget/summary` (today's tasks, habits, money and Inbox count) with `Authorization: Bearer stdy_…`;
+  it can't change anything or read other pages. Shown once, stored as a SHA-256 hash, revocable any time.
 - Not built yet: password reset by email, email verification, two-factor login.
 
 ---

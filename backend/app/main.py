@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_config
 from app.db import open_session, session_factory
 from app.migrate import ensure_schema
-from app.routers import ai, auth, data, finance, habits, journal, settings, tasks
+from app.routers import ai, auth, data, finance, habits, journal, settings, tasks, widget
 from app.services import auth as auth_service
 from app.timeutil import utc_now
 
@@ -43,8 +43,20 @@ async def authenticate(request: Request, call_next):
             with open_session(session_factory(request), None) as db:
                 return auth_service.user_for_token(db, token, utc_now())
         user_id = await run_in_threadpool(lookup)
-    request.state.user_id = user_id
     path = request.url.path
+    # Widget keys ("Authorization: Bearer stdy_…") are read-only and work only for /api/widget/.
+    bearer = request.headers.get("authorization", "")
+    if user_id is None and path.startswith("/api/widget/") and bearer.lower().startswith("bearer "):
+        key = bearer[7:].strip()
+
+        def lookup_key():
+            with open_session(session_factory(request), None) as db:
+                return auth_service.user_for_api_token(db, key, utc_now())
+        user_id = await run_in_threadpool(lookup_key)
+        if user_id is None:
+            return JSONResponse(status_code=401, content={"detail": {"code": "bad_widget_key",
+                                "message": "This widget key isn't valid any more. Create a new one in Steady's Settings."}})
+    request.state.user_id = user_id
     if path.startswith("/api/") and path not in PUBLIC_PATHS and user_id is None:
         return JSONResponse(status_code=401, content={"detail": {"code": "auth_required", "message": "Please log in."}})
     return await call_next(request)
@@ -66,5 +78,5 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-for module in (auth, settings, tasks, habits, journal, finance, data, ai):
+for module in (auth, settings, tasks, habits, journal, finance, data, ai, widget):
     app.include_router(module.router)

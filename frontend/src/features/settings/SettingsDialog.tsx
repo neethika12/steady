@@ -7,6 +7,7 @@ import { notifyChanged, useAction } from '../../hooks'
 import { AiStatusPanel } from '../ai/AiStatus'
 import { TimelineHoursForm } from '../../components/TimelineHours'
 import { CURRENCIES } from '../money/money'
+import { WidgetKeys } from '../widget/WidgetKeys'
 
 interface ImportReport {
   dry_run: boolean
@@ -74,6 +75,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <div><a href="/api/data/export" download className="inline-flex min-h-8 items-center rounded-lg border border-line bg-card px-2.5 text-sm font-medium hover:bg-paper">Download export (.json)</a></div>
           <ImportSection />
         </section>
+
+        <WidgetKeys />
 
         <section className="flex flex-col gap-3">
           <h3 className="font-semibold">AI</h3>

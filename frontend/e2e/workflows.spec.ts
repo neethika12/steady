@@ -637,9 +637,31 @@ test('habits: how a new habit is measured can be changed until a day is logged',
   await row.getByRole('button', { name: `Increase ${name}` }).click()
   await expect.poll(async () => (await api(page, 'GET', `/habits/day?date=${settings.today}`)).scheduled
     .find((i: { habit: { name: string } }) => i.habit.name === name)?.value).toBe(1)
+  await expect(row.getByRole('spinbutton')).toHaveValue('1') // the screen has caught up
+  await page.reload() // fresh habit details (now with a logged day)
   await page.getByRole('button', { name: `Edit ${name}` }).click()
   await expect(dialog).toContainText('Days are already logged, so this can’t change')
   await expect(dialog.getByRole('button', { name: 'Save how it’s measured' })).toHaveCount(0)
+})
+
+test('mac widget: create a read-only key in Settings, read the summary with it, revoke it', async ({ page, playwright }) => {
+  await page.goto('/#todo')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const section = page.getByRole('region', { name: 'Widget keys' })
+  await section.getByRole('button', { name: 'Create a widget key' }).click()
+  const key = (await section.getByTestId('widget-key').textContent())!.trim()
+  expect(key).toMatch(/^stdy_/)
+  // Like the widget: no browser sign-in, only the key.
+  const widget = await playwright.request.newContext({ baseURL: new URL(page.url()).origin,
+    storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { Authorization: `Bearer ${key}` } })
+  const summary = await widget.get('/api/widget/summary')
+  expect(summary.ok()).toBeTruthy()
+  expect(Object.keys(await summary.json())).toEqual(expect.arrayContaining(['tasks', 'habits', 'money', 'inbox_count']))
+  expect((await widget.get('/api/tasks')).status()).toBe(401) // the key opens nothing else
+  await section.getByRole('button', { name: 'Done' }).click()
+  await section.getByRole('button', { name: 'Revoke' }).first().click()
+  await expect.poll(async () => (await widget.get('/api/widget/summary')).status()).toBe(401)
+  await widget.dispose()
 })
 
 test.describe('accounts', () => {
